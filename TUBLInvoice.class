@@ -5,6 +5,9 @@
    Data: 2025/10
 */
 
+#include "hbclass.ch" // https://github.com/harbour/core/blob/master/include/hbclass.ch
+#include "hbcurl.ch"  // https://github.com/harbour/core/blob/master/contrib/hbcurl/hbcurl.ch
+
 // Classe para manipulação de faturas UBL
 CLASS TUBLInvoice
 
