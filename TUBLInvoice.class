@@ -1,0 +1,403 @@
+/*
+   Classe: TUBLInvoice
+   Descrição: Classe de manipulação de faturas UBL - Universal Business Language
+   Autor: Jose Carlos da Rocha - 5Volution Desenvolvimento
+   Data: 2025/10
+*/
+
+// Classe para manipulação de faturas UBL
+CLASS TUBLInvoice
+
+    DATA cXML INIT ""                    // XML da fatura
+    DATA hInvoice INIT {=>}              // Hash com dados da fatura
+    DATA cFileName INIT ""               // Nome do arquivo XML
+    DATA lLoaded INIT .F.                // Flag de carregamento
+    DATA lValid INIT .F.                 // Flag de validação
+    DATA cError INIT ""                  // Mensagem de erro
+
+    // Construtor
+    METHOD New(cXML)
+    
+    // Carrega XML de arquivo ou string
+    METHOD Load(cFileOrXML)
+    
+    // Parse do XML e extração dos dados
+    METHOD Parse()
+    
+    // Valida estrutura do XML
+    METHOD Validate()
+    
+    // Salva no banco DBF
+    METHOD SaveToDBF()
+    
+    // Exporta para arquivo XML
+    METHOD ExportToFile(cFileName)
+    
+    // Obtém campos específicos
+    METHOD GetInvoiceID()
+    METHOD GetIssueDate()
+    METHOD GetSupplierName()
+    METHOD GetCustomerName()
+    METHOD GetTotalAmount()
+    METHOD GetItems()
+    
+    // Relatórios
+    METHOD Report()
+    METHOD Summary()
+    
+    // Utilitários
+    METHOD GetXML()
+    METHOD GetHash()
+    METHOD GetError()
+
+ENDCLASS
+
+// Implementação dos métodos
+METHOD New(cXML) CLASS TUBLInvoice
+
+    ::cXML := IIf(cXML == NIL, "", cXML)
+    
+    IF !Empty(::cXML)
+        ::Load(::cXML)
+    ENDIF
+    
+RETURN Self
+
+METHOD Load(cFileOrXML) CLASS TUBLInvoice
+
+    LOCAL cContent := ""
+    LOCAL oFile
+    
+    ::cError := ""
+    ::lLoaded := .F.
+    
+    // Verifica se é arquivo ou XML
+    IF File(cFileOrXML)
+        // É um arquivo
+        ::cFileName := cFileOrXML
+        cContent := MemoRead(cFileOrXML)
+    ELSE
+        // É uma string XML
+        cContent := cFileOrXML
+        ::cFileName := ""
+    ENDIF
+    
+    IF Empty(cContent)
+        ::cError := "Conteúdo vazio ou arquivo não encontrado!"
+        RETURN .F.
+    ENDIF
+    
+    ::cXML := cContent
+    ::lLoaded := .T.
+    
+    // Tenta fazer o parse
+    IF !::Parse()
+        ::lLoaded := .F.
+    ENDIF
+    
+RETURN ::lLoaded
+
+METHOD Parse() CLASS TUBLInvoice
+
+    LOCAL hData := {=>}
+    LOCAL cXML := ::cXML
+    
+    // Inicializa hash
+    hData["ID"] := ""
+    hData["NUMERO"] := ""
+    hData["EMISSAO"] := ""
+    hData["TIPO"] := ""
+    hData["MOEDA"] := ""
+    hData["FORNECEDOR"] := ""
+    hData["CLIENTE"] := ""
+    hData["TOTAL_BRUTO"] := 0
+    hData["TOTAL_LIQUIDO"] := 0
+    hData["TOTAL_PAGAR"] := 0
+    hData["ITEMS"] := {}
+    
+    // Extrai ID da fatura
+    hData["ID"] := ExtractXML(cXML, "cbc:ID")
+    
+    // Extrai número da fatura (usando ID)
+    hData["NUMERO"] := hData["ID"]
+    
+    // Extrai data de emissão
+    hData["EMISSAO"] := ExtractXML(cXML, "cbc:IssueDate")
+    
+    // Extrai tipo da fatura
+    hData["TIPO"] := ExtractXML(cXML, "cbc:InvoiceTypeCode")
+    
+    // Extrai moeda
+    hData["MOEDA"] := ExtractXML(cXML, "cbc:DocumentCurrencyCode")
+    
+    // Extrai nome do fornecedor
+    hData["FORNECEDOR"] := ExtractXML(cXML, "cac:AccountingSupplierParty/cac:Party/cac:PartyName/cbc:Name")
+    
+    // Extrai nome do cliente
+    hData["CLIENTE"] := ExtractXML(cXML, "cac:AccountingCustomerParty/cac:Party/cac:PartyName/cbc:Name")
+    
+    // Extrai totais
+    hData["TOTAL_BRUTO"] := Val(ExtractXML(cXML, "cac:LegalMonetaryTotal/cbc:LineExtensionAmount"))
+    hData["TOTAL_LIQUIDO"] := Val(ExtractXML(cXML, "cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount"))
+    hData["TOTAL_PAGAR"] := Val(ExtractXML(cXML, "cac:LegalMonetaryTotal/cbc:PayableAmount"))
+    
+    // Extrai items
+    // Nota: Esta é uma implementação simplificada para extrair items
+    // Em uma implementação completa, seria necessário um parser XML mais robusto
+    AAdd(hData["ITEMS"], {
+        "ID": "1",
+        "DESCRICAO": ExtractXML(cXML, "cac:InvoiceLine/cac:Item/cbc:Description"),
+        "QUANTIDADE": Val(ExtractXML(cXML, "cac:InvoiceLine/cbc:InvoicedQuantity")),
+        "VALOR_UNIT": Val(ExtractXML(cXML, "cac:InvoiceLine/cac:Price/cbc:PriceAmount")),
+        "VALOR_TOTAL": Val(ExtractXML(cXML, "cac:InvoiceLine/cbc:LineExtensionAmount"))
+    })
+    
+    ::hInvoice := hData
+    ::lValid := .T.
+    
+RETURN .T.
+
+METHOD Validate() CLASS TUBLInvoice
+
+    LOCAL lRet := .T.
+    LOCAL cErrors := ""
+    
+    IF Empty(::hInvoice["ID"])
+        lRet := .F.
+        cErrors += "ID da fatura não encontrado" + Chr(10)
+    ENDIF
+    
+    IF Empty(::hInvoice["EMISSAO"])
+        lRet := .F.
+        cErrors += "Data de emissão não encontrada" + Chr(10)
+    ENDIF
+    
+    IF Empty(::hInvoice["FORNECEDOR"])
+        lRet := .F.
+        cErrors += "Fornecedor não encontrado" + Chr(10)
+    ENDIF
+    
+    IF Empty(::hInvoice["CLIENTE"])
+        lRet := .F.
+        cErrors += "Cliente não encontrado" + Chr(10)
+    ENDIF
+    
+    IF ::hInvoice["TOTAL_PAGAR"] <= 0
+        lRet := .F.
+        cErrors += "Total a pagar inválido" + Chr(10)
+    ENDIF
+    
+    ::cError := cErrors
+    ::lValid := lRet
+    
+RETURN lRet
+
+METHOD SaveToDBF() CLASS TUBLInvoice
+
+    LOCAL cArquivo := "FATURAS.DBF"
+    
+    IF !File(cArquivo)
+        ::cError := "Tabela FATURAS.DBF não encontrada!"
+        RETURN .F.
+    ENDIF
+    
+    IF !::lValid .AND. !::Validate()
+        RETURN .F.
+    ENDIF
+    
+    // Abre a tabela
+    USE (cArquivo) NEW EXCLUSIVE
+    
+    // Verifica se já existe
+    LOCATE FOR ID == ::hInvoice["ID"]
+    IF Found()
+        // Atualiza registro existente
+        REPLACE NUMERO WITH ::hInvoice["NUMERO"]
+        REPLACE EMISSAO WITH SToD(::hInvoice["EMISSAO"])
+        REPLACE TIPO WITH ::hInvoice["TIPO"]
+        REPLACE MOEDA WITH ::hInvoice["MOEDA"]
+        REPLACE FORNECEDOR WITH ::hInvoice["FORNECEDOR"]
+        REPLACE CLIENTE WITH ::hInvoice["CLIENTE"]
+        REPLACE TOTAL_BRUTO WITH ::hInvoice["TOTAL_BRUTO"]
+        REPLACE TOTAL_LIQUIDO WITH ::hInvoice["TOTAL_LIQUIDO"]
+        REPLACE TOTAL_PAGAR WITH ::hInvoice["TOTAL_PAGAR"]
+        REPLACE XML WITH ::cXML
+        REPLACE STATUS WITH "A"
+        REPLACE DT_IMPORT WITH Date()
+        REPLACE IMPORTADO WITH .T.
+    ELSE
+        // Insere novo registro
+        APPEND BLANK
+        REPLACE ID WITH ::hInvoice["ID"]
+        REPLACE NUMERO WITH ::hInvoice["NUMERO"]
+        REPLACE EMISSAO WITH SToD(::hInvoice["EMISSAO"])
+        REPLACE TIPO WITH ::hInvoice["TIPO"]
+        REPLACE MOEDA WITH ::hInvoice["MOEDA"]
+        REPLACE FORNECEDOR WITH ::hInvoice["FORNECEDOR"]
+        REPLACE CLIENTE WITH ::hInvoice["CLIENTE"]
+        REPLACE TOTAL_BRUTO WITH ::hInvoice["TOTAL_BRUTO"]
+        REPLACE TOTAL_LIQUIDO WITH ::hInvoice["TOTAL_LIQUIDO"]
+        REPLACE TOTAL_PAGAR WITH ::hInvoice["TOTAL_PAGAR"]
+        REPLACE XML WITH ::cXML
+        REPLACE STATUS WITH "A"
+        REPLACE DT_IMPORT WITH Date()
+        REPLACE IMPORTADO WITH .T.
+    ENDIF
+    
+    CLOSE
+    
+RETURN .T.
+
+METHOD ExportToFile(cFileName) CLASS TUBLInvoice
+
+    LOCAL cFile
+	
+    IF cFileName == NIL
+        cFile := ::cFileName
+        IF Empty(cFile)
+            cFile := "FATURA_" + ::hInvoice["NUMERO"] + ".xml"
+        ENDIF
+    ELSE
+        cFile := cFileName
+    ENDIF
+    
+    IF Empty(::cXML)
+        ::cError := "Não há XML para exportar!"
+        RETURN .F.
+    ENDIF
+    
+    MemoWrit(cFile, ::cXML)
+    
+    IF File(cFile)
+        ? "Arquivo exportado com sucesso:", cFile
+        RETURN .T.
+    ENDIF
+    
+    ::cError := "Erro ao exportar arquivo!"
+RETURN .F.
+
+METHOD GetInvoiceID() CLASS TUBLInvoice
+RETURN ::hInvoice["ID"]
+
+METHOD GetIssueDate() CLASS TUBLInvoice
+RETURN ::hInvoice["EMISSAO"]
+
+METHOD GetSupplierName() CLASS TUBLInvoice
+RETURN ::hInvoice["FORNECEDOR"]
+
+METHOD GetCustomerName() CLASS TUBLInvoice
+RETURN ::hInvoice["CLIENTE"]
+
+METHOD GetTotalAmount() CLASS TUBLInvoice
+RETURN ::hInvoice["TOTAL_PAGAR"]
+
+METHOD GetItems() CLASS TUBLInvoice
+RETURN ::hInvoice["ITEMS"]
+
+METHOD Report() CLASS TUBLInvoice
+
+    LOCAL nI
+	
+    IF !::lValid .AND. !::Validate()
+        ? "Erro: Dados inválidos"
+        ? ::cError
+        RETURN .F.
+    ENDIF
+    
+    ? Replicate("=", 70)
+    ? "            RELATÓRIO DE FATURA"
+    ? Replicate("=", 70)
+    ?
+    ? "Número:", ::hInvoice["NUMERO"]
+    ? "Data:", ::hInvoice["EMISSAO"]
+    ? "Tipo:", ::hInvoice["TIPO"]
+    ? "Moeda:", ::hInvoice["MOEDA"]
+    ? "Fornecedor:", ::hInvoice["FORNECEDOR"]
+    ? "Cliente:", ::hInvoice["CLIENTE"]
+    ? 
+    ? "ITENS:"
+    ? Replicate("-", 70)
+    
+    FOR nI := 1 TO Len(::hInvoice["ITEMS"])
+        ? "Item", nI
+        ? "  Descrição:", ::hInvoice["ITEMS"][nI]["DESCRICAO"]
+        ? "  Quantidade:", ::hInvoice["ITEMS"][nI]["QUANTIDADE"]
+        ? "  Valor Unit.:", ::hInvoice["ITEMS"][nI]["VALOR_UNIT"]
+        ? "  Valor Total:", ::hInvoice["ITEMS"][nI]["VALOR_TOTAL"]
+        ?
+    NEXT
+    
+    ? Replicate("-", 70)
+    ? "TOTAIS:"
+    ? "  Total Bruto:", ::hInvoice["TOTAL_BRUTO"]
+    ? "  Total Líquido:", ::hInvoice["TOTAL_LIQUIDO"]
+    ? "  Total a Pagar:", ::hInvoice["TOTAL_PAGAR"]
+    ? Replicate("=", 70)
+    
+RETURN .T.
+
+METHOD Summary() CLASS TUBLInvoice
+
+    ? "Resumo da Fatura:", ::hInvoice["NUMERO"]
+    ? "Valor Total:", ::hInvoice["TOTAL_PAGAR"], ::hInvoice["MOEDA"]
+    ? "Fornecedor:", ::hInvoice["FORNECEDOR"]
+    ? "Cliente:", ::hInvoice["CLIENTE"]
+    
+RETURN .T.
+
+METHOD GetXML() CLASS TUBLInvoice
+RETURN ::cXML
+
+METHOD GetHash() CLASS TUBLInvoice
+RETURN ::hInvoice
+
+METHOD GetError() CLASS TUBLInvoice
+RETURN ::cError
+
+// Funções auxiliares
+STATIC FUNCTION ExtractXML(cXML, cPath)
+
+    LOCAL cResult := ""
+    LOCAL nStart, nEnd
+    LOCAL cSearch, cTag
+    
+    // Simplifica a busca por tags XML
+    cTag := cPath
+    
+    // Pega a última tag do caminho
+    nStart := RAt("/", cTag)
+    IF nStart > 0
+        cTag := SubStr(cTag, nStart + 1)
+    ENDIF
+    
+    // Busca a tag no XML
+    cSearch := "<" + cTag + ">"
+    nStart := At(cSearch, cXML)
+    
+    IF nStart > 0
+        nStart += Len(cSearch)
+        nEnd := At("</" + cTag + ">", cXML)
+        IF nEnd > 0
+            cResult := SubStr(cXML, nStart, nEnd - nStart)
+        ENDIF
+    ENDIF
+    
+RETURN cResult
+
+STATIC FUNCTION SToD(cDate)
+
+    LOCAL nYear, nMonth, nDay
+    
+    IF Empty(cDate)
+        RETURN CToD("")
+    ENDIF
+    
+    // Converte formato YYYY-MM-DD para DD/MM/YYYY
+    nYear := Val(SubStr(cDate, 1, 4))
+    nMonth := Val(SubStr(cDate, 6, 2))
+    nDay := Val(SubStr(cDate, 9, 2))
+    
+RETURN CToD(StrZero(nDay, 2) + "/" + StrZero(nMonth, 2) + "/" + StrZero(nYear, 4))
+
+
+
