@@ -1,0 +1,46 @@
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+         xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+         xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+    <!-- Metadados da Fatura -->
+    <cbc:UBLVersionID>2.1</cbc:UBLVersionID>
+    <cbc:ID>FAT-2026-0001</cbc:ID>
+    <cbc:IssueDate>2026-08-04</cbc:IssueDate>
+    <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
+    <cbc:DocumentCurrencyCode>BRL</cbc:DocumentCurrencyCode>
+    <!-- Dados do Fornecedor (Exemplo) -->
+    <cac:AccountingSupplierParty>
+        <cac:Party>
+            <cac:PartyName>
+                <cbc:Name>Empresa Fornecedora LTDA</cbc:Name>
+            </cac:PartyName>
+        </cac:Party>
+    </cac:AccountingSupplierParty>
+    <!-- Dados do Cliente (Exemplo) -->
+    <cac:AccountingCustomerParty>
+        <cac:Party>
+            <cac:PartyName>
+                <cbc:Name>Cliente Comprador S/A</cbc:Name>
+            </cac:PartyName>
+        </cac:Party>
+    </cac:AccountingCustomerParty>
+    <!-- Totalizador -->
+    <cac:LegalMonetaryTotal>
+        <cbc:LineExtensionAmount currencyID="BRL">150.00</cbc:LineExtensionAmount>
+        <cbc:TaxExclusiveAmount currencyID="BRL">150.00</cbc:TaxExclusiveAmount>
+        <cbc:TaxInclusiveAmount currencyID="BRL">150.00</cbc:TaxInclusiveAmount>
+        <cbc:PayableAmount currencyID="BRL">150.00</cbc:PayableAmount>
+    </cac:LegalMonetaryTotal>
+    <!-- Item da Fatura -->
+    <cac:InvoiceLine>
+        <cbc:ID>1</cbc:ID>
+        <cbc:InvoicedQuantity unitCode="C62">1.0</cbc:InvoicedQuantity>
+        <cbc:LineExtensionAmount currencyID="BRL">150.00</cbc:LineExtensionAmount>
+        <cac:Item>
+            <cbc:Description>Licença de Software Anual</cbc:Description>
+            <cbc:Name>Assinatura</cbc:Name>
+        </cac:Item>
+        <cac:Price>
+            <cbc:PriceAmount currencyID="BRL">150.00</cbc:PriceAmount>
+        </cac:Price>
+    </cac:InvoiceLine>
+</Invoice>
